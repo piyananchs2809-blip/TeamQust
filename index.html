@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>ร้านคาเฟ่บอร์ดเกม — ระบบสั่งงาน & ประเมิน</title>
+<style>
+  :root{--bg:#f6f7fb;--fg:#222;--muted:#666;--brand:#3a86ff;--ok:#2a9d8f;--warn:#e9c46a;--bad:#e76f51;--card:#fff;--line:#e5e7eb}
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,Segoe UI,Roboto,TH Sarabun New,Prompt,sans-serif}
+  header{position:sticky;top:0;background:var(--card);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;gap:8px;align-items:center;z-index:5}
+  header h1{font-size:16px;margin:0;flex:1}
+  header .pill{font-size:12px;padding:4px 8px;border-radius:999px;background:#eef2ff;color:#333}
+  main{padding:16px;max-width:1100px;margin:auto}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .card h3{margin:0 0 8px 0;font-size:16px}
+  .muted{color:var(--muted);font-size:13px}
+  input,select,textarea,button{width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:#fff;font:inherit}
+  button{cursor:pointer} button.primary{background:var(--brand);color:#fff;border-color:transparent}
+  button.success{background:var(--ok);color:#fff;border-color:transparent}
+  button.warn{background:var(--warn)} button.danger{background:var(--bad);color:#fff;border-color:transparent}
+  .row{display:flex;gap:8px} .row > *{flex:1}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:#fafafa;text-align:left}
+  .tag{display:inline-block;padding:2px 8px;border-radius:999px;border:1px solid var(--line);font-size:12px;margin-right:6px;margin-top:4px}
+  .hidden{display:none}
+  .right{float:right}
+  .section-title{margin:16px 0 8px 0;font-weight:700}
+  .pillrole{background:#e7f5ff;border:1px solid #cfe8ff}
+  .pilldate{background:#f1fff8;border:1px solid #cfe8ff}
+  .footer-note{margin-top:12px;font-size:12px;color:var(--muted)}
+  .edit-btn{font-size:12px;padding:4px 8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>☕🎲 คาเฟ่บอร์ดเกม — ระบบงานประจำวัน</h1>
+  <span id="headerDate" class="pill pilldate"></span>
+  <span id="headerUser" class="pill pillrole"></span>
+  <button id="btnLogout" class="danger" style="width:auto">ออกจากระบบ</button>
+</header>
+
+<main>
+  <!-- ===== เข้าสู่ระบบ / เลือกหน้าแบบบทบาท ===== -->
+  <section id="viewLogin" class="card">
+    <h3>เข้าสู่ระบบพนักงาน</h3>
+    <div class="row">
+      <input id="empId" placeholder="ใส่รหัสพนักงาน เช่น e101 / e102 / e201 หรือ boss" />
+      <button id="btnLogin" class="primary" style="flex:0.4">เข้าสู่ระบบ</button>
+    </div>
+    <p class="muted">พนักงานใหม่? ใส่รหัสที่ต้องการ แล้วระบบจะให้เลือกบทบาทเพื่อสร้างบัญชี</p>
+    <hr/>
+    <h3>เข้าเป็นลูกค้า</h3>
+    <div class="row">
+      <button id="btnGoCustomer" class="success">ไปหน้า “ลูกค้า” เพื่อสั่งเมนู</button>
+    </div>
+    <p class="footer-note">ข้อจำกัด Wi-Fi เฉพาะสถานที่: ต้องทำที่ฝั่งเครือข่าย/เซิร์ฟเวอร์ (เช่นตรวจ IP/Subnet/SSID) โค้ดตัวอย่างนี้ทำงานในเบราว์เซอร์จึงไม่บังคับได้</p>
+  </section>
+
+  <!-- ===== หน้า ลูกค้า ===== -->
+  <section id="viewCustomer" class="hidden">
+    <div class="grid">
+      <div class="card">
+        <h3>📋 เมนูเครื่องดื่ม</h3>
+        <div id="drinkMenu"></div>
+      </div>
+      <div class="card">
+        <h3>🍽️ เมนูอาหาร</h3>
+        <div id="foodMenu"></div>
+      </div>
+      <div class="card">
+        <h3>🧾 ตะกร้าออเดอร์</h3>
+        <div id="cart"></div>
+        <button id="btnSubmitOrder" class="primary">ส่งออเดอร์</button>
+        <p class="footer-note">เมื่อส่งออเดอร์: งานจะถูกสร้างไปยัง <b>ฝ่ายครัว/บาริสต้า</b> อัตโนมัติ และเมื่อทำเสร็จจะไหลไปยัง <b>ฝ่ายเสิร์ฟ</b></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== หน้า พนักงาน ===== -->
+  <section id="viewEmployee" class="hidden">
+    <div class="grid">
+      <div class="card">
+        <h3>✅ เช็คอิน / เช็คเอาท์</h3>
+        <div id="attendanceBox"></div>
+      </div>
+      <div class="card">
+        <h3>🎯 เป้าหมายประจำวันของฉัน</h3>
+        <div id="myGoals"></div>
+      </div>
+      <div class="card">
+        <h3>🗂️ งานที่ต้องทำวันนี้</h3>
+        <div id="myTasks"></div>
+      </div>
+      <div class="card">
+        <h3>📝 สรุปผลการทำงานวันนี้</h3>
+        <textarea id="dailySummary" rows="5" placeholder="วันนี้ทำอะไรไปบ้าง?"></textarea>
+        <div class="row" style="margin-top:8px">
+          <button id="btnSaveProgress" class="primary">บันทึกความคืบหน้า</button>
+          <button id="btnCheckout" class="success">เช็คเอาท์ & ส่งสรุปให้หัวหน้า</button>
+        </div>
+        <div id="employeeNotices" class="footer-note"></div>
+      </div>
+      <div class="card">
+        <h3>📬 ผลประเมินจากหัวหน้า</h3>
+        <div id="myEvaluations"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== หน้า หัวหน้า ===== -->
+  <section id="viewManager" class="hidden">
+    <div class="grid">
+      <div class="card">
+        <h3>📊 สรุปงานที่ส่งเข้ามาวันนี้</h3>
+        <div id="reportsToday"></div>
+      </div>
+      <div class="card">
+        <h3>🎯 ปรับเป้าหมายประจำวัน (จะโชว์ที่หน้าพนักงาน)</h3>
+        <div class="row">
+          <select id="goalEmpSelect"></select>
+          <input id="goalText" placeholder="เช่น เสิร์ฟให้ทันภายใน 3 นาที" />
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button id="btnAddGoal" class="primary">เพิ่ม/อัปเดตเป้าหมาย</button>
+          <button id="btnClearGoals" class="danger">ลบเป้าหมายของพนักงานคนนี้ (เฉพาะวันนี้)</button>
+        </div>
+        <div id="allGoalsList" class="footer-note"></div>
+      </div>
+      <div class="card">
+        <h3>🧑‍⚖️ ประเมินพนักงาน</h3>
+        <div class="row">
+          <select id="evalEmpSelect"></select>
+          <select id="evalScore">
+            <option value="5">⭐️⭐️⭐️⭐️⭐️ ดีเยี่ยม</option>
+            <option value="4">⭐️⭐️⭐️⭐️ ดี</option>
+            <option value="3">⭐️⭐️⭐️ ปานกลาง</option>
+            <option value="2">⭐️⭐️ ต้องปรับปรุง</option>
+            <option value="1">⭐️ แย่</option>
+          </select>
+        </div>
+        <textarea id="evalNote" rows="4" placeholder="ข้อเสนอแนะ"></textarea>
+        <div class="row" style="margin-top:8px">
+          <button id="btnSubmitEval" class="primary">บันทึกผลประเมิน & ส่งให้พนักงาน</button>
+        </div>
+        <div id="evalList" class="footer-note"></div>
+      </div>
+      <div class="card">
+        <h3>💵 เงินเดือนรายเดือน</h3>
+        <div class="row">
+          <select id="payrollMonth"></select>
+          <button id="btnCalcPayroll" class="primary" style="flex:0.4">คำนวณ</button>
+        </div>
+        <div id="payrollTable" style="margin-top:8px"></div>
+        <p class="footer-note">ฐานค่าจ้าง: 200 บาท/วัน (อนุมัติแล้วเท่านั้น). โบนัสผลงาน: หากค่าเฉลี่ยประเมิน ≥ 4.0 ในเดือนนั้น รับโบนัส 500 บาท</p>
+      </div>
+      <div class="card">
+        <h3>🧾 ออเดอร์วันนี้ (เข้า/กำลังทำ/เสร็จ)</h3>
+        <div id="ordersBoard"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ======================== Utilities & Data Layer ======================== */
+const LS = {
+  users: 'wb_users',            // { [empId]: { id, role, name } }
+  goals: 'wb_goals',            // { [date]: { [empId]: [goal strings] } }
+  tasks: 'wb_tasks',            // { [date]: { [empId]: [ {id,title,status,fromOrderId,notes} ] } }
+  orders: 'wb_orders',          // [ {id,date,time,items:[{name,type}], status:'new|inprogress|done', route:'barista|kitchen|server', history:[], assignedTo?:empId} ]
+  reports: 'wb_reports',        // { [date]: { [empId]: {summary, submittedAt, approved:boolean|null} } }
+  evals: 'wb_evals',            // { [month]: { [empId]: [ {score,note,date} ] } }
+  attendance: 'wb_attendance',  // { [date]: { [empId]: {inAt?, outAt?, approved?:boolean} } }
+  session: 'wb_session'         // { id, role }
+};
+
+const DAILY_WAGE = 200;
+const BONUS_AVG_THRESHOLD = 4.0;
+const BONUS_AMOUNT = 500;
+
+const fmtDate = (d=new Date()) => d.toISOString().slice(0,10);
+const fmtTime = (d=new Date()) => d.toTimeString().slice(0,8);
+const ym = (d=new Date()) => d.toISOString().slice(0,7);
+
+const get = k => JSON.parse(localStorage.getItem(k) || (k===LS.orders?'[]':'{}'));
+const set = (k,v) => localStorage.setItem(k, JSON.stringify(v));
+
+function ensureSeedData(){
+  const users = get(LS.users);
+  if(!users['boss']) users['boss'] = {id:'boss', role:'manager', name:'หัวหน้า'};
+  if(!users['e101']) users['e101'] = {id:'e101', role:'barista', name:'บาริสต้า 101'};
+  if(!users['e102']) users['e102'] = {id:'e102', role:'kitchen', name:'ครัว 102'};
+  if(!users['e201']) users['e201'] = {id:'e201', role:'server', name:'เสิร์ฟ 201'};
+  set(LS.users, users);
+}
+ensureSeedData();
+
+/* ======================== Session & Routing ======================== */
+const $ = sel => document.querySelector(sel);
+const show = id => document.getElementById(id).classList.remove('hidden');
+const hide = id => document.getElementById(id).classList.add('hidden');
+function setHeader(){
+  $('#headerDate').textContent = 'วันนี้: ' + new Date().toLocaleDateString('th-TH',{dateStyle:'full'});
+  const sess = JSON.parse(localStorage.getItem(LS.session)||'null');
+  $('#headerUser').textContent = sess ? `เข้าสู่ระบบ: ${sess.id} (${sess.role})` : 'ยังไม่ได้เข้าสู่ระบบ';
+}
+
+function navTo(view){
+  ['viewLogin','viewCustomer','viewEmployee','viewManager'].forEach(hide);
+  show(view);
+  setHeader();
+  if(view==='viewCustomer') renderCustomer();
+  if(view==='viewEmployee') renderEmployee();
+  if(view==='viewManager') renderManager();
+}
+
+/* ======================== Auth (client-side demo only) ======================== */
+function login(empId){
+  empId = (empId||'').trim();
+  if(!empId) return alert('กรุณาใส่รหัสพนักงาน');
+
+  const users = get(LS.users);
+  if(!users[empId]){
+    // สร้างผู้ใช้ใหม่แบบครั้งเดียว
+    const role = prompt('พนักงานใหม่: เลือกบทบาท (barista/kitchen/server)'); 
+    if(!['barista','kitchen','server'].includes((role||'').trim())) return alert('บทบาทไม่ถูกต้อง');
+    users[empId] = {id:empId, role:role.trim(), name:empId};
+    set(LS.users, users);
+    alert(`สร้างผู้ใช้ ${empId} เรียบร้อย`);
+  }
+  const role = users[empId].role;
+  localStorage.setItem(LS.session, JSON.stringify({id:empId, role}));
+  if(role==='manager') navTo('viewManager'); else navTo('viewEmployee');
+}
+function logout(){
+  localStorage.removeItem(LS.session);
+  navTo('viewLogin');
+}
+$('#btnLogin').onclick = () => login($('#empId').value);
+$('#btnLogout').onclick = logout;
+$('#btnGoCustomer').onclick = () => navTo('viewCustomer');
+
+/* ======================== Menus & Orders (Customer) ======================== */
+const MENU = {
+  drinks: [
+    {name:'อเมริกาโน่', type:'barista'},
+    {name:'ลาเต้', type:'barista'},
+    {name:'ชาเขียวเย็น', type:'barista'}
+  ],
+  foods: [
+    {name:'ครัวซองต์', type:'kitchen'},
+    {name:'วาฟเฟิล', type:'kitchen'},
+    {name:'นักเก็ตไก่', type:'kitchen'}
+  ]
+};
+let cart = [];
+
+function renderCustomer(){
+  // render menus
+  const mkBtn = (item)=> {
+    const b = document.createElement('button');
+    b.textContent = `+ ${item.name}`;
+    b.style.margin = '4px 0';
+    b.onclick = ()=>{ cart.push(item); renderCart(); };
+    return b;
+  };
+  const d = $('#drinkMenu'); d.innerHTML = '';
+  MENU.drinks.forEach(it=> d.appendChild(mkBtn(it)));
+  const f = $('#foodMenu'); f.innerHTML = '';
+  MENU.foods.forEach(it=> f.appendChild(mkBtn(it)));
+  renderCart();
+}
+
+function renderCart(){
+  const c = $('#cart'); c.innerHTML = '';
+  if(cart.length===0){ c.innerHTML = '<span class="muted">ยังไม่มีรายการ</span>'; return; }
+  const ul = document.createElement('ul');
+  cart.forEach((it,i)=>{
+    const li = document.createElement('li');
+    li.textContent = it.name + ' ';
+    const rm = document.createElement('button'); rm.textContent = 'ลบ'; rm.className='edit-btn';
+    rm.onclick = ()=>{ cart.splice(i,1); renderCart(); };
+    li.appendChild(rm); ul.appendChild(li);
+  });
+  c.appendChild(ul);
+}
+$('#btnSubmitOrder').onclick = ()=>{
+  if(cart.length===0) return alert('ยังไม่มีรายการในตะกร้า');
+  const orders = get(LS.orders);
+  const order = {
+    id: 'ord_'+Date.now(),
+    date: fmtDate(),
+    time: fmtTime(),
+    items: cart.map(it=>({name:it.name,type:it.type})),
+    status: 'new',
+    route: 'barista|kitchen', // จะถูกจัดไปตามชนิด item (แยกเป็นงาน)
+    history: [{at:Date.now(), action:'created'}]
+  };
+  orders.push(order); set(LS.orders, orders);
+  // สร้าง tasks ไปยังแผนกที่เกี่ยวข้อง
+  createTasksFromOrder(order);
+  cart = []; renderCart();
+  alert('ส่งออเดอร์แล้ว! งานถูกสร้างให้บาริสต้า/ครัว');
+  // อัปเดตบอร์ดที่หน้าหัวหน้า หากเปิดอยู่
+  if(!$('#viewManager').classList.contains('hidden')) renderManager();
+};
+
+/* จาก order แยกเป็น task ให้พนักงานตาม role */
+function createTasksFromOrder(order){
+  const today = order.date;
+  const tasks = get(LS.tasks);
+  tasks[today] = tasks[today] || {};
+  const pushTask=(empId,title,fromOrderId)=>{
+    tasks[today][empId] = tasks[today][empId] || [];
+    tasks[today][empId].push({id:'t'+Math.random().toString(36).slice(2,8), title, status:'todo', fromOrderId, notes:''});
+  };
+  // แจกตามบทบาท (ยังไม่ระบุคน → ใส่ทุกคนในบทบาทนั้น หรือระบุ sample บุคคล)
+  const users = get(LS.users);
+  const baristas = Object.values(users).filter(u=>u.role==='barista');
+  const kitchens = Object.values(users).filter(u=>u.role==='kitchen');
+  const servers  = Object.values(users).filter(u=>u.role==='server');
+
+  const hasBar = order.items.some(i=>i.type==='barista');
+  const hasKit = order.items.some(i=>i.type==='kitchen');
+
+  if(hasBar && baristas.length>0) pushTask(baristas[0].id, `ทำเครื่องดื่มสำหรับ ${order.id}`, order.id);
+  if(hasKit && kitchens.length>0) pushTask(kitchens[0].id, `ทำอาหารสำหรับ ${order.id}`, order.id);
+
+  set(LS.tasks, tasks);
+}
+
+/* เมื่อฝ่ายผลิต (ครัว/บาริสต้า) กด “เสร็จ” → สร้าง task ให้เสิร์ฟ */
+function handoffToServer(orderId){
+  const today = fmtDate();
+  const tasks = get(LS.tasks);
+  const users = get(LS.users);
+  const servers = Object.values(users).filter(u=>u.role==='server');
+  if(servers.length===0) return;
+  tasks[today] = tasks[today] || {};
+  tasks[today][servers[0].id] = tasks[today][servers[0].id] || [];
+  tasks[today][servers[0].id].push({id:'t'+Math.random().toString(36).slice(2,8), title:`เสิร์ฟออเดอร์ ${orderId}`, status:'todo', fromOrderId:orderId, notes:''});
+  set(LS.tasks, tasks);
+}
+
+/* ======================== Employee View ======================== */
+function renderEmployee(){
+  const sess = JSON.parse(localStorage.getItem(LS.session)||'null');
+  if(!sess) return navTo('viewLogin');
+  // Attendance
+  const attBox = $('#attendanceBox');
+  attBox.innerHTML = '';
+  const attendance = get(LS.attendance);
+  const today = fmtDate();
+  attendance[today] = attendance[today] || {};
+  const me = attendance[today][sess.id] || { };
+  const inBtn = document.createElement('button'); inBtn.textContent='เช็คอิน'; inBtn.className='primary';
+  const outBtn = document.createElement('button'); outBtn.textContent='เช็คเอาท์'; outBtn.className='success';
+  const info = document.createElement('div'); info.className='footer-note';
+
+  inBtn.onclick = ()=>{ me.inAt = fmtTime(); attendance[today][sess.id]=me; set(LS.attendance,attendance); renderEmployee(); };
+  outBtn.onclick = ()=>{ me.outAt = fmtTime(); attendance[today][sess.id]=me; set(LS.attendance,attendance); sendReportToManager(sess.id); renderEmployee(); };
+
+  const row = document.createElement('div'); row.className='row';
+  if(!me.inAt){ row.appendChild(inBtn); }
+  if(me.inAt && !me.outAt){ row.appendChild(outBtn); }
+  info.innerHTML = `เวลาเข้า: ${me.inAt||'-'} | เวลาออก: ${me.outAt||'-'} | สถานะอนุมัติหัวหน้า: ${me.approved===true?'✅':'⏳/❌'}`;
+  attBox.appendChild(row); attBox.appendChild(info);
+
+  // Goals
+  const goals = get(LS.goals);
+  const myGoals = ((goals[today]||{})[sess.id])||[];
+  const goalBox = $('#myGoals');
+  goalBox.innerHTML = myGoals.length? '<ul>'+myGoals.map(g=>`<li>${g}</li>`).join('')+'</ul>' : '<span class="muted">ยังไม่มีเป้าหมายจากหัวหน้า</span>';
+
+  // Tasks
+  renderMyTasks(sess.id);
+
+  // Summary & evaluations
+  const reports = get(LS.reports);
+  const mySum = ((reports[today]||{})[sess.id]||{}).summary || '';
+  $('#dailySummary').value = mySum;
+
+  const evDiv = $('#myEvaluations'); evDiv.innerHTML='';
+  const evs = get(LS.evals)[ym()]?.[sess.id] || [];
+  if(evs.length===0) evDiv.innerHTML='<span class="muted">ยังไม่มีผลประเมินในเดือนนี้</span>';
+  else{
+    const t = document.createElement('table');
+    t.innerHTML = '<tr><th>วันที่</th><th>คะแนน</th><th>ข้อเสนอแนะ</th></tr>'+
+      evs.map(e=>`<tr><td>${e.date}</td><td>${'⭐'.repeat(e.score)}</td><td>${e.note||'-'}</td></tr>`).join('');
+    evDiv.appendChild(t);
+  }
+
+  $('#btnSaveProgress').onclick = ()=> {
+    saveEmployeeSummary(sess.id, $('#dailySummary').value.trim());
+    alert('บันทึกแล้ว');
+  };
+  $('#btnCheckout').onclick = ()=> {
+    saveEmployeeSummary(sess.id, $('#dailySummary').value.trim());
+    sendReportToManager(sess.id);
+    alert('ส่งสรุปให้หัวหน้าแล้ว (หัวหน้าต้องกดยืนยันเพื่อจบงานวันนี้)');
+    renderEmployee();
+  };
+}
+
+function renderMyTasks(empId){
+  const today = fmtDate();
+  const tasks = get(LS.tasks);
+  const list = (tasks[today]||{})[empId] || [];
+  const box = $('#myTasks'); box.innerHTML = '';
+  if(list.length===0){ box.innerHTML='<span class="muted">ยังไม่มีงาน</span>'; return; }
+  const tb = document.createElement('table');
+  tb.innerHTML = '<tr><th>งาน</th><th>สถานะ</th><th>การทำงาน</th></tr>';
+  list.forEach(task=>{
+    const tr = document.createElement('tr');
+    const titleTd = document.createElement('td');
+    const statusTd = document.createElement('td');
+    const actTd = document.createElement('td');
+
+    const titleInput = document.createElement('input'); titleInput.value = task.title;
+    titleInput.onchange = ()=>{ task.title = titleInput.value; persistTasks(); };
+    titleTd.appendChild(titleInput);
+
+    const sel = document.createElement('select');
+    ['todo','doing','done'].forEach(s=>{
+      const opt = document.createElement('option'); opt.value=s; opt.textContent=s;
+      if(task.status===s) opt.selected=true; sel.appendChild(opt);
+    });
+    sel.onchange = ()=>{
+      const prev = task.status; task.status = sel.value; persistTasks();
+      if(prev!=='done' && task.status==='done' && (task.fromOrderId)){
+        // งานผลิตเสร็จ → ป้อนงานให้เสิร์ฟ
+        handoffToServer(task.fromOrderId);
+      }
+    };
+    statusTd.appendChild(sel);
+
+    const notes = document.createElement('input'); notes.placeholder='โน้ตสั้นๆ'; notes.value=task.notes||'';
+    notes.onchange = ()=>{ task.notes = notes.value; persistTasks(); };
+    actTd.appendChild(notes);
+
+    tr.appendChild(titleTd); tr.appendChild(statusTd); tr.appendChild(actTd);
+    tb.appendChild(tr);
+  });
+  box.appendChild(tb);
+
+  function persistTasks(){
+    const all = get(LS.tasks);
+    all[today] = all[today] || {};
+    all[today][empId] = list;
+    set(LS.tasks, all);
+  }
+}
+
+function saveEmployeeSummary(empId, text){
+  const reports = get(LS.reports);
+  const today = fmtDate();
+  reports[today] = reports[today] || {};
+  reports[today][empId] = reports[today][empId] || {};
+  reports[today][empId].summary = text;
+  set(LS.reports, reports);
+}
+
+function sendReportToManager(empId){
+  const reports = get(LS.reports);
+  const today = fmtDate();
+  reports[today] = reports[today] || {};
+  reports[today][empId] = reports[today][empId] || {};
+  reports[today][empId].submittedAt = fmtTime();
+  set(LS.reports, reports);
+}
+
+/* ======================== Manager View ======================== */
+function renderManager(){
+  // dropdowns users
+  const users = get(LS.users);
+  const empList = Object.values(users).filter(u=>u.role!=='manager');
+  const sel1 = $('#goalEmpSelect'); const sel2 = $('#evalEmpSelect');
+  sel1.innerHTML = sel2.innerHTML = empList.map(u=>`<option value="${u.id}">${u.id} (${u.role})</option>`).join('');
+  // reports today
+  renderReportsToday();
+  // goals list
+  renderAllGoalsList();
+  // orders board
+  renderOrdersBoard();
+  // payroll month options
+  const pm = $('#payrollMonth'); const currentYM = ym();
+  const months = [0,1,2,3,4,5].map(k=>{
+    const d = new Date(); d.setMonth(d.getMonth()-k); return ym(d);
+  });
+  pm.innerHTML = months.map(m=>`<option value="${m}" ${m===currentYM?'selected':''}>${m}</option>`).join('');
+
+  $('#btnAddGoal').onclick = ()=>{
+    const emp = sel1.value;
+    const g = $('#goalText').value.trim();
+    if(!g) return alert('พิมพ์เป้าหมายก่อน');
+    const goals = get(LS.goals);
+    const today = fmtDate();
+    goals[today] = goals[today] || {};
+    goals[today][emp] = goals[today][emp] || [];
+    goals[today][emp].push(g);
+    set(LS.goals, goals);
+    $('#goalText').value='';
+    renderAllGoalsList();
+  };
+  $('#btnClearGoals').onclick = ()=>{
+    const emp = sel1.value;
+    const goals = get(LS.goals);
+    const today = fmtDate();
+    if(goals[today]?.[emp]) delete goals[today][emp];
+    set(LS.goals, goals);
+    renderAllGoalsList();
+  };
+  $('#btnSubmitEval').onclick = ()=>{
+    const emp = sel2.value;
+    const score = parseInt($('#evalScore').value,10);
+    const note = $('#evalNote').value.trim();
+    const evs = get(LS.evals);
+    const month = ym();
+    evs[month] = evs[month] || {};
+    evs[month][emp] = evs[month][emp] || [];
+    evs[month][emp].push({score, note, date: fmtDate()});
+    set(LS.evals, evs);
+    $('#evalNote').value='';
+    renderEvalList();
+    alert('บันทึกผลประเมินและส่งให้พนักงานแล้ว');
+  };
+  $('#btnCalcPayroll').onclick = ()=> renderPayroll($('#payrollMonth').value);
+  renderEvalList();
+  renderPayroll(currentYM);
+}
+
+function renderAllGoalsList(){
+  const box = $('#allGoalsList'); box.innerHTML='';
+  const goals = get(LS.goals)[fmtDate()]||{};
+  const users = get(LS.users);
+  const rows = Object.keys(goals).map(empId=>{
+    const items = goals[empId].map(g=>`<span class="tag">${g}</span>`).join('');
+    return `<div><b>${empId}</b> (${users[empId]?.role}): ${items}</div>`;
+  });
+  box.innerHTML = rows.length? rows.join('') : '<span class="muted">ยังไม่มีเป้าหมายวันนี้</span>';
+}
+
+function renderReportsToday(){
+  const box = $('#reportsToday');
+  const today = fmtDate();
+  const reports = (get(LS.reports)[today])||{};
+  const attendance = (get(LS.attendance)[today])||{};
+  const users = get(LS.users);
+  const empIds = Object.keys(users).filter(id=>users[id].role!=='manager');
+  if(empIds.length===0){ box.innerHTML='<span class="muted">ยังไม่มีพนักงาน</span>'; return; }
+
+  let html = '<table><tr><th>พนักงาน</th><th>เช็คอิน/เอาท์</th><th>สรุปงาน</th><th>ยืนยันจบงาน</th></tr>';
+  empIds.forEach(e=>{
+    const rep = reports[e]||{};
+    const att = attendance[e]||{};
+    html += `<tr>
+      <td><b>${e}</b> <span class="tag">${users[e].role}</span></td>
+      <td>เข้า: ${att.inAt||'-'}<br/>ออก: ${att.outAt||'-'}</td>
+      <td>${(rep.summary&&rep.submittedAt)? `<div>${rep.summary}</div><div class="muted">ส่งเมื่อ: ${rep.submittedAt}</div>` : '<span class="muted">ยังไม่ส่งสรุป</span>'}</td>
+      <td>
+        <button data-emp="${e}" class="success btn-approve">ยืนยันจบงาน</button>
+        <button data-emp="${e}" class="danger btn-reject" style="margin-top:6px">ไม่ยืนยัน</button>
+      </td>
+    </tr>`;
+  });
+  html += '</table>';
+  box.innerHTML = html;
+  box.querySelectorAll('.btn-approve').forEach(b=> b.onclick = ()=>{
+    const e = b.getAttribute('data-emp');
+    approveAttendance(today,e,true);
+    renderReportsToday();
+  });
+  box.querySelectorAll('.btn-reject').forEach(b=> b.onclick = ()=>{
+    const e = b.getAttribute('data-emp');
+    approveAttendance(today,e,false);
+    renderReportsToday();
+  });
+}
+
+function approveAttendance(today, empId, ok){
+  // mark attendance approved
+  const attendance = get(LS.attendance);
+  attendance[today] = attendance[today] || {};
+  attendance[today][empId] = attendance[today][empId] || {};
+  attendance[today][empId].approved = !!ok;
+  set(LS.attendance, attendance);
+}
+
+function renderEvalList(){
+  const box = $('#evalList'); box.innerHTML='';
+  const month = ym();
+  const evs = (get(LS.evals)[month])||{};
+  const users = get(LS.users);
+  const rows = Object.keys(evs).map(empId=>{
+    const avg = (evs[empId].reduce((s,e)=>s+e.score,0)/evs[empId].length).toFixed(2);
+    return `<div><b>${empId}</b> (${users[empId]?.role}) — ค่าเฉลี่ย: ${avg} จาก ${evs[empId].length} ครั้ง</div>`;
+  });
+  box.innerHTML = rows.length? rows.join('') : '<span class="muted">ยังไม่มีประเมิน</span>';
+}
+
+function renderPayroll(month){
+  const box = $('#payrollTable'); box.innerHTML='';
+  const users = get(LS.users);
+  const attAll = get(LS.attendance);
+  const evalAll = get(LS.evals)[month]||{};
+  // รวบรวมวันทั้งหมดในเดือนนั้นจาก attendance keys
+  const days = Object.keys(attAll).filter(d=>d.startsWith(month));
+  const rows = [];
+  Object.keys(users).forEach(id=>{
+    if(users[id].role==='manager') return;
+    // นับวันที่ approved
+    let daysApproved = 0;
+    days.forEach(d=>{
+      const ap = attAll[d]?.[id]?.approved;
+      if(ap===true) daysApproved++;
+    });
+    const base = daysApproved * DAILY_WAGE;
+    const evs = evalAll[id] || [];
+    const avg = evs.length? (evs.reduce((s,e)=>s+e.score,0)/evs.length) : 0;
+    const bonus = avg>=BONUS_AVG_THRESHOLD ? BONUS_AMOUNT : 0;
+    const total = base + bonus;
+    rows.push({id, role: users[id].role, daysApproved, base, avg: avg.toFixed(2), bonus, total});
+  });
+  if(rows.length===0){ box.innerHTML='<span class="muted">ยังไม่มีข้อมูลเงินเดือน</span>'; return; }
+  let html = '<table><tr><th>พนักงาน</th><th>บทบาท</th><th>วันอนุมัติ</th><th>ฐาน(บาท)</th><th>เฉลี่ยประเมิน</th><th>โบนัส</th><th>รวม</th></tr>';
+  rows.forEach(r=>{
+    html += `<tr><td>${r.id}</td><td>${r.role}</td><td>${r.daysApproved}</td><td>${r.base}</td><td>${r.avg}</td><td>${r.bonus}</td><td><b>${r.total}</b></td></tr>`;
+  });
+  html += '</table>';
+  box.innerHTML = html;
+}
+
+function renderOrdersBoard(){
+  const box = $('#ordersBoard');
+  const orders = get(LS.orders);
+  if(orders.length===0){ box.innerHTML='<span class="muted">ยังไม่มีออเดอร์</span>'; return; }
+  let html = '<table><tr><th>รหัส</th><th>เวลา</th><th>รายการ</th><th>สถานะ</th></tr>';
+  orders.slice().reverse().forEach(o=>{
+    html += `<tr>
+      <td>${o.id}</td>
+      <td>${o.date} ${o.time}</td>
+      <td>${o.items.map(i=>`<span class="tag">${i.name}</span>`).join('')}</td>
+      <td>${o.status}</td>
+    </tr>`;
+  });
+  html += '</table>';
+  box.innerHTML = html;
+}
+
+/* ======================== Header init ======================== */
+setHeader();
+
+/* ======================== Helpful: auto-role landing after login ======================== */
+(function autoLanding(){
+  const sess = JSON.parse(localStorage.getItem(LS.session)||'null');
+  if(!sess) navTo('viewLogin');
+  else if(sess.role==='manager') navTo('viewManager');
+  else navTo('viewEmployee');
+})();
+
+/* ======================== Extra: reflect task progress on orders (optional) ======================== */
+function reconcileOrdersFromTasks(){
+  const orders = get(LS.orders);
+  const today = fmtDate();
+  const tasks = get(LS.tasks)[today]||{};
+  // ถ้า task จาก order ทั้งหมดเสร็จและเสิร์ฟเสร็จ → order = done
+  orders.forEach(o=>{
+    let hasServe = false, allDone = true;
+    Object.values(tasks).forEach(list=>{
+      list.filter(t=>t.fromOrderId===o.id).forEach(t=>{
+        if(t.title.includes('เสิร์ฟ')) hasServe = hasServe || (t.status==='done');
+        if(t.status!=='done') allDone=false;
+      });
+    });
+    if(hasServe && allDone) o.status='done';
+    else if(!allDone && o.status!=='new') o.status='inprogress';
+    else if(allDone && !hasServe) o.status='inprogress';
+    else if(!allDone) o.status = (o.status==='new') ? 'inprogress' : o.status;
+  });
+  set(LS.orders, orders);
+  if(!$('#viewManager').classList.contains('hidden')) renderOrdersBoard();
+}
+// sync every 3s
+setInterval(()=>{ reconcileOrdersFromTasks(); }, 3000);
+
+/* ======================== (Network Note) Enforce Wi-Fi (comment) ======================== */
+/*
+  การบังคับให้ใช้ได้เฉพาะ Wi-Fi ของร้านทำได้ด้วย:
+  1) ตั้งค่า Captive Portal/Hotspot: ให้ผู้ใช้ต้องยืนยันและล็อกอินเมื่อเชื่อม SSID ของร้าน
+  2) ทำแอปฝั่ง Server (เช่น Node.js/Express) ตรวจสอบ request IP range (เช่น 192.168.x.x) หรือ Header จาก Gateway
+  3) ใช้ Reverse Proxy (Nginx) + whitelist เครือข่ายภายใน
+  ไฟล์ .html เดียวไม่สามารถตรวจ Wi-Fi/เครือข่ายจริงได้
+*/
+</script>
+</body>
+</html>
